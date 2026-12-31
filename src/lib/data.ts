@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { serviceDescription, sitePath, topicDescription } from './seo';
+import { getCanonicalServiceId, normalizeServiceId, resolveServiceAlias, slugify } from './service-ids.mjs';
 
 export interface Question {
   id: number | string;
@@ -57,60 +58,10 @@ export function getAllTopics() {
   return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
 }
 
-/**
- * taxonomy-tree.json uses short colloquial names; topic-pages.json uses the
- * full AWS service names. Map the short forms onto the real, fact-checked
- * entries so those pages show verified content instead of placeholder text.
- */
-const SERVICE_ALIASES: Record<string, string> = {
-  'vpcs': 'Amazon VPC',
-  'subnets': 'VPC subnets',
-  'parameter store': 'AWS Systems Manager Parameter Store',
-  'shield': 'AWS Shield Advanced',
-  'nacls': 'Network ACLs (NACLs)',
-  'route tables': 'Route Table',
-  'internet gateways': 'Internet Gateway (IGW)',
-  'nat gateways': 'NAT Gateway',
-  'vpc endpoints (gateway, interface)': 'Gateway VPC Endpoint',
-  'privatelink': 'Interface VPC Endpoint (AWS PrivateLink)',
-  'alb': 'Application Load Balancer (ALB)',
-  'nlb': 'Network Load Balancer (NLB)',
-  'glb': 'Gateway Load Balancer',
-  'fsx': 'Amazon FSx for Windows File Server',
-  'lifecycle rules': 'S3 Lifecycle configuration',
-  'object lock': 'S3 Object Lock',
-  'snow family': 'AWS Snowball Edge',
-  'elasticache': 'Amazon ElastiCache for Valkey / Redis OSS',
-  'dax': 'DAX (DynamoDB Accelerator)',
-  'opensearch': 'Amazon OpenSearch Service',
-  'kinesis': 'Amazon Kinesis Data Streams',
-  'sqs': 'Amazon SQS (Simple Queue Service)',
-  'sns': 'Amazon SNS (Simple Notification Service)',
-  'route 53 routing': 'Amazon Route 53'
-};
-
-export function resolveServiceAlias(name: string): string {
-  return SERVICE_ALIASES[name.trim().toLowerCase()] || name;
-}
-
-export function normalizeServiceId(name: string): string {
-  let clean = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-  if (clean.startsWith('aws-')) clean = clean.substring(4);
-  if (clean.startsWith('amazon-')) clean = clean.substring(7);
-  return clean;
-}
-
-export function getCanonicalServiceId(name: string): string {
-  const normalized = normalizeServiceId(name);
-  const preferredAlias = Object.entries(SERVICE_ALIASES).find(
-    ([, canonicalName]) => normalizeServiceId(canonicalName) === normalized
-  );
-
-  return preferredAlias ? normalizeServiceId(preferredAlias[0]) : normalized;
-}
+export { resolveServiceAlias, normalizeServiceId, getCanonicalServiceId } from './service-ids.mjs';
 
 export function getTopicSlug(clusterTitle: string): string {
-  return clusterTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  return slugify(clusterTitle);
 }
 
 export function getTaxonomyEntryHref(name: string, clusterId: string): string {
@@ -128,7 +79,7 @@ export function getAllServices() {
     if (topic.core_services) {
       topic.core_services.forEach((svc: any) => {
         const primaryId = normalizeServiceId(svc.name);
-        const originalId = svc.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+        const originalId = slugify(svc.name);
         const canonicalId = getCanonicalServiceId(svc.name);
         
         const serviceObj = {
@@ -156,7 +107,7 @@ export function getAllServices() {
     concept.clusters.forEach((cluster: any) => {
       cluster.services.forEach((svcName: string) => {
         const normId = normalizeServiceId(svcName);
-        const origId = svcName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+        const origId = slugify(svcName);
         if (servicesMap.has(normId) || servicesMap.has(origId)) return;
 
         const canonical = servicesMap.get(normalizeServiceId(resolveServiceAlias(svcName)));

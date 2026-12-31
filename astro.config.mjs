@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import fs from 'node:fs';
+import { getCanonicalServiceId } from './src/lib/service-ids.mjs';
 
 function normalizeSiteUrl(value) {
   const raw = value || 'https://atakang7.github.io';
@@ -19,49 +20,6 @@ function stripBasePath(pathname, basePath) {
   if (pathname === basePath) return '/';
   if (pathname.startsWith(`${basePath}/`)) return pathname.slice(basePath.length) || '/';
   return pathname;
-}
-
-function normalizeServiceId(name) {
-  let clean = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-  if (clean.startsWith('aws-')) clean = clean.substring(4);
-  if (clean.startsWith('amazon-')) clean = clean.substring(7);
-  return clean;
-}
-
-const SERVICE_ALIASES = {
-  'vpcs': 'Amazon VPC',
-  'subnets': 'VPC subnets',
-  'parameter store': 'AWS Systems Manager Parameter Store',
-  'shield': 'AWS Shield Advanced',
-  'nacls': 'Network ACLs (NACLs)',
-  'route tables': 'Route Table',
-  'internet gateways': 'Internet Gateway (IGW)',
-  'nat gateways': 'NAT Gateway',
-  'vpc endpoints (gateway, interface)': 'Gateway VPC Endpoint',
-  'privatelink': 'Interface VPC Endpoint (AWS PrivateLink)',
-  'alb': 'Application Load Balancer (ALB)',
-  'nlb': 'Network Load Balancer (NLB)',
-  'glb': 'Gateway Load Balancer',
-  'fsx': 'Amazon FSx for Windows File Server',
-  'lifecycle rules': 'S3 Lifecycle configuration',
-  'object lock': 'S3 Object Lock',
-  'snow family': 'AWS Snowball Edge',
-  'elasticache': 'Amazon ElastiCache for Valkey / Redis OSS',
-  'dax': 'DAX (DynamoDB Accelerator)',
-  'opensearch': 'Amazon OpenSearch Service',
-  'kinesis': 'Amazon Kinesis Data Streams',
-  'sqs': 'Amazon SQS (Simple Queue Service)',
-  'sns': 'Amazon SNS (Simple Notification Service)',
-  'route 53 routing': 'Amazon Route 53'
-};
-
-function getCanonicalServiceId(name) {
-  const normalized = normalizeServiceId(name);
-  const preferredAlias = Object.entries(SERVICE_ALIASES).find(
-    ([, canonicalName]) => normalizeServiceId(canonicalName) === normalized
-  );
-
-  return preferredAlias ? normalizeServiceId(preferredAlias[0]) : normalized;
 }
 
 function readJson(relativePath, fallback) {
